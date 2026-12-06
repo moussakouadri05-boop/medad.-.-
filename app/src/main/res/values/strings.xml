@@ -1,0 +1,95 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">MEDAD</string>
+    <string name="app_name_ar">مِداد</string>
+
+    <string name="nav_library">المكتبة</string>
+    <string name="nav_favorites">المفضلة</string>
+    <string name="nav_recent">الأخيرة</string>
+    <string name="nav_settings">الإعدادات</string>
+
+    <string name="import_action">استيراد</string>
+    <string name="import_added">تمت إضافة %1$d مستند</string>
+    <string name="import_existing">%1$d مستند موجود مسبقًا في المكتبة</string>
+    <string name="import_unsupported">صيغة غير مدعومة في هذا الإصدار: %1$s</string>
+    <string name="import_failed">تعذّر استيراد: %1$s</string>
+
+    <string name="search_hint">ابحث في أسماء الملفات</string>
+    <string name="cd_clear">مسح</string>
+    <string name="cd_grid">عرض شبكي</string>
+    <string name="cd_list">عرض قائمة</string>
+    <string name="cd_sort">ترتيب</string>
+    <string name="cd_more">المزيد</string>
+    <string name="cd_back">رجوع</string>
+    <string name="cd_favorite">مفضلة</string>
+    <string name="cd_invert">عكس الألوان</string>
+    <string name="cd_zoom_in">تكبير</string>
+    <string name="cd_zoom_out">تصغير</string>
+    <string name="cd_text_bigger">تكبير الخط</string>
+    <string name="cd_text_smaller">تصغير الخط</string>
+
+    <string name="sort_name">الاسم</string>
+    <string name="sort_imported">تاريخ الاستيراد</string>
+    <string name="sort_opened">آخر فتح</string>
+    <string name="sort_size">الحجم</string>
+
+    <string name="empty_library_title">مكتبتك فارغة</string>
+    <string name="empty_library_hint">اضغط «استيراد» لإضافة ملفات PDF أو TXT.</string>
+    <string name="empty_search_title">لا توجد نتائج</string>
+    <string name="empty_search_hint">جرّب كلمة أخرى من اسم الملف.</string>
+    <string name="empty_favorites_title">لا توجد مفضلات بعد</string>
+    <string name="empty_favorites_hint">اضغط على النجمة في أي مستند لإضافته هنا.</string>
+    <string name="empty_recent_title">لم تفتح أي مستند بعد</string>
+    <string name="empty_recent_hint">ستظهر هنا المستندات التي قرأتها مؤخرًا.</string>
+
+    <string name="menu_favorite_add">إضافة إلى المفضلة</string>
+    <string name="menu_favorite_remove">إزالة من المفضلة</string>
+    <string name="menu_pin">تثبيت في الأعلى</string>
+    <string name="menu_unpin">إلغاء التثبيت</string>
+    <string name="menu_share">مشاركة</string>
+    <string name="menu_info">معلومات الملف</string>
+    <string name="menu_remove">حذف من المكتبة</string>
+
+    <string name="remove_title">حذف من المكتبة؟</string>
+    <string name="remove_message">سيُزال «%1$s» من المكتبة فقط، ولن يتأثر الملف الأصلي.</string>
+    <string name="confirm_remove">حذف</string>
+    <string name="cancel">إلغاء</string>
+    <string name="ok">حسنًا</string>
+    <string name="share_failed">تعذّرت مشاركة الملف.</string>
+
+    <string name="info_title">معلومات الملف</string>
+    <string name="info_name">الاسم</string>
+    <string name="info_format">الصيغة</string>
+    <string name="info_size">الحجم</string>
+    <string name="info_imported">تاريخ الاستيراد</string>
+    <string name="info_opened">آخر فتح</string>
+    <string name="info_progress">التقدّم</string>
+    <string name="info_never">لم يُفتح بعد</string>
+    <string name="progress_percent">%1$d٪</string>
+
+    <string name="settings_title">الإعدادات</string>
+    <string name="settings_appearance">المظهر</string>
+    <string name="theme_system">حسب النظام</string>
+    <string name="theme_light">فاتح</string>
+    <string name="theme_dark">داكن</string>
+    <string name="settings_reading">القراءة</string>
+    <string name="settings_keep_screen">منع انطفاء الشاشة أثناء القراءة</string>
+    <string name="settings_invert_default">عكس الألوان افتراضيًا في القارئ</string>
+    <string name="settings_text_size">حجم الخط في ملفات TXT: %1$d</string>
+    <string name="settings_privacy">الخصوصية</string>
+    <string name="settings_privacy_text">يعمل مِداد بالكامل على جهازك: لا حساب، ولا خادم، ولا إعلانات، ولا تحليلات، ولا يُرسل أي مستند عبر الإنترنت. تبقى ملفاتك الأصلية في مكانها ولا يُعدَّل أي منها.</string>
+
+    <string name="reader_loading">جارٍ فتح المستند…</string>
+    <string name="reader_goto_title">الانتقال إلى صفحة</string>
+    <string name="reader_goto_label">رقم الصفحة (من 1 إلى %1$d)</string>
+    <string name="reader_goto_confirm">انتقال</string>
+    <string name="reader_position">%1$d / %2$d</string>
+    <string name="reader_back">عودة</string>
+
+    <string name="err_password">المستند محمي بكلمة مرور، ولا يدعم هذا الإصدار فتح الملفات المحمية.</string>
+    <string name="err_missing">تعذّر الوصول إلى الملف. ربما نُقل أو حُذف أو أُلغي إذن الوصول إليه. يمكنك استيراده من جديد.</string>
+    <string name="err_corrupt">الملف تالف أو غير صالح.</string>
+    <string name="err_too_large">الملف النصي كبير جدًا (الحد الأقصى %1$d ميغابايت).</string>
+    <string name="err_generic">تعذّر فتح المستند.</string>
+    <string name="err_not_found">المستند غير موجود في المكتبة.</string>
+</resources>
