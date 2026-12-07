@@ -21,6 +21,8 @@ sealed interface ImportResult {
 class DocumentRepository(
     private val context: Context,
     private val dao: DocumentDao,
+    private val annotationDao: AnnotationDao,
+    private val pageTextDao: PageTextDao,
 ) {
     val documents: Flow<List<DocumentEntity>> = dao.observeAll()
 
@@ -45,6 +47,15 @@ class DocumentRepository(
 
             dao.getByUri(uri.toString())?.let { return@withContext ImportResult.Existing(it.id) }
 
+            // A restored library entry whose old URI is no longer readable is re-linked to this file.
+            if (meta.second > 0) {
+                val old = dao.getByNameAndSize(meta.first, meta.second)
+                if (old != null && !isReadable(Uri.parse(old.uri))) {
+                    dao.updateUri(old.id, uri.toString())
+                    return@withContext ImportResult.Existing(old.id)
+                }
+            }
+
             val id = dao.insert(
                 DocumentEntity(
                     uri = uri.toString(),
@@ -66,6 +77,13 @@ class DocumentRepository(
             Log.e(TAG, "Import failed for $uri", e)
             ImportResult.Failed(displayName)
         }
+    }
+
+    private fun isReadable(uri: Uri): Boolean = try {
+        context.contentResolver.openFileDescriptor(uri, "r")?.use { true } ?: false
+    } catch (e: Exception) {
+        Log.d(TAG, "Not readable: $uri", e)
+        false
     }
 
     private fun queryMeta(uri: Uri): Pair<String, Long> {
@@ -91,12 +109,17 @@ class DocumentRepository(
     suspend fun setFavorite(id: Long, value: Boolean) = dao.setFavorite(id, value)
     suspend fun setPinned(id: Long, value: Boolean) = dao.setPinned(id, value)
     suspend fun setInvertMode(id: Long, mode: Int) = dao.setInvertMode(id, mode)
+    suspend fun setAutoScrollSeconds(id: Long, seconds: Int) = dao.setAutoScrollSeconds(id, seconds)
     suspend fun updateProgress(id: Long, position: Int, total: Int) = dao.updateProgress(id, position, total)
     suspend fun touch(id: Long) = dao.touch(id, System.currentTimeMillis())
 
     /** Removes the library entry only. The original file is never touched. */
     suspend fun remove(doc: DocumentEntity) {
         dao.delete(doc.id)
+        annotationDao.deleteBookmarksOf(doc.id)
+        annotationDao.deleteNotesOf(doc.id)
+        annotationDao.deleteHighlightsOf(doc.id)
+        pageTextDao.deleteOf(doc.id)
         try {
             context.contentResolver.releasePersistableUriPermission(
                 Uri.parse(doc.uri),

@@ -1,5 +1,6 @@
 package com.medad.reader.data
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
@@ -22,6 +23,8 @@ data class DocumentEntity(
     val totalPositions: Int = 0,
     /** -1 = follow the app default, 0 = never invert, 1 = always invert. */
     val invertMode: Int = -1,
+    /** Seconds the auto-scroll takes to cross its five-page calibration unit. */
+    @ColumnInfo(defaultValue = "60") val autoScrollSeconds: Int = 60,
 ) {
     /** Reading progress in 0f..1f. */
     val progress: Float

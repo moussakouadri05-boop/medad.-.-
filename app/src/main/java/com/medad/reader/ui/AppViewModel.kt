@@ -6,6 +6,13 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.medad.reader.MedadApplication
 import com.medad.reader.R
+import com.medad.reader.backup.BackupData
+import com.medad.reader.backup.BackupException
+import com.medad.reader.data.BookmarkEntity
+import com.medad.reader.data.HighlightEntity
+import com.medad.reader.data.NoteEntity
+import android.util.Log
+import kotlinx.coroutines.CancellationException
 import com.medad.reader.data.AppSettings
 import com.medad.reader.data.DocumentEntity
 import com.medad.reader.data.ImportResult
@@ -26,6 +33,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     private val app = application as MedadApplication
     private val repo = app.documentRepository
     private val settingsRepo = app.settingsRepository
+    private val annotations = app.annotationRepository
+    private val backup = app.backupManager
 
     val settings: StateFlow<AppSettings> =
         settingsRepo.settings.stateIn(viewModelScope, SharingStarted.Eagerly, AppSettings())
@@ -48,6 +57,18 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         repo.documents
             .map { docs -> docs.filter { it.lastOpenedAt > 0 }.sortedByDescending { it.lastOpenedAt } }
             .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    val allBookmarks: StateFlow<List<BookmarkEntity>> =
+        annotations.allBookmarks.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    val allNotes: StateFlow<List<NoteEntity>> =
+        annotations.allNotes.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    val allHighlights: StateFlow<List<HighlightEntity>> =
+        annotations.allHighlights.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    val documentsById: StateFlow<Map<Long, DocumentEntity>> =
+        repo.documents.map { docs -> docs.associateBy { it.id } }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
+
+    private val _pendingRestore = MutableStateFlow<BackupData?>(null)
+    val pendingRestore: StateFlow<BackupData?> = _pendingRestore
 
     private val _events = MutableSharedFlow<String>(extraBufferCapacity = 8)
     val events: SharedFlow<String> = _events
@@ -99,4 +120,71 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     fun setGridView(value: Boolean) { viewModelScope.launch { settingsRepo.setGridView(value) } }
     fun setSort(value: SortOrder) { viewModelScope.launch { settingsRepo.setSort(value) } }
     fun setTextSize(value: Int) { viewModelScope.launch { settingsRepo.setTextSize(value) } }
+
+    fun deleteBookmark(id: Long) { viewModelScope.launch { annotations.deleteBookmark(id) } }
+    fun deleteNote(id: Long) { viewModelScope.launch { annotations.deleteNote(id) } }
+    fun deleteHighlight(id: Long) { viewModelScope.launch { annotations.deleteHighlight(id) } }
+
+    fun createBackup(uri: Uri) {
+        viewModelScope.launch {
+            val res = getApplication<Application>()
+            try {
+                backup.export(uri)
+                _events.emit(res.getString(R.string.backup_done))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e(TAG, "Backup failed", e)
+                _events.emit(res.getString(R.string.backup_failed))
+            }
+        }
+    }
+
+    /** Reads and validates a backup file. Nothing is changed until [confirmRestore]. */
+    fun prepareRestore(uri: Uri) {
+        viewModelScope.launch {
+            val res = getApplication<Application>()
+            try {
+                _pendingRestore.value = backup.read(uri)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: BackupException) {
+                Log.w(TAG, "Invalid backup: ${e.reason}", e)
+                val msg = when (e.reason) {
+                    BackupException.Reason.UNSUPPORTED_VERSION -> R.string.restore_unsupported_version
+                    BackupException.Reason.TOO_LARGE -> R.string.restore_too_large
+                    else -> R.string.restore_invalid
+                }
+                _events.emit(res.getString(msg))
+            } catch (e: Exception) {
+                Log.e(TAG, "Could not read backup", e)
+                _events.emit(res.getString(R.string.restore_invalid))
+            }
+        }
+    }
+
+    fun cancelRestore() { _pendingRestore.value = null }
+
+    fun confirmRestore() {
+        val data = _pendingRestore.value ?: return
+        _pendingRestore.value = null
+        viewModelScope.launch {
+            val res = getApplication<Application>()
+            try {
+                val r = backup.restore(data)
+                _events.emit(
+                    res.getString(R.string.restore_done, r.documentsAdded, r.documentsUpdated, r.bookmarks, r.notes, r.highlights),
+                )
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e(TAG, "Restore failed", e)
+                _events.emit(res.getString(R.string.restore_failed))
+            }
+        }
+    }
+
+    private companion object {
+        const val TAG = "AppViewModel"
+    }
 }

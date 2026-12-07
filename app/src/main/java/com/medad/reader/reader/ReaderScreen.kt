@@ -1,10 +1,12 @@
 package com.medad.reader.reader
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -12,12 +14,17 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material.icons.outlined.BookmarkBorder
+import androidx.compose.material.icons.outlined.Highlight
 import androidx.compose.material.icons.outlined.InvertColors
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Speed
+import androidx.compose.material.icons.outlined.StickyNote2
 import androidx.compose.material.icons.outlined.TextDecrease
 import androidx.compose.material.icons.outlined.TextIncrease
 import androidx.compose.material.icons.outlined.ZoomIn
@@ -37,15 +44,20 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
@@ -54,6 +66,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.medad.reader.R
 import com.medad.reader.data.AppSettings
+import com.medad.reader.domain.AutoScroll
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -63,8 +76,18 @@ private const val ZOOM_STEP = 0.25f
 private const val ZOOM_MIN = 1f
 private const val ZOOM_MAX = 3f
 
+private class BodySpec(
+    val title: String,
+    val total: Int,
+    val initialPosition: Int,
+    /** Non-null for PDF documents. */
+    val session: PdfSession?,
+    /** Non-null for text documents. */
+    val paragraphs: List<String>?,
+)
+
 @Composable
-fun ReaderScreen(vm: ReaderViewModel, onBack: () -> Unit) {
+fun ReaderScreen(vm: ReaderViewModel, startPosition: Int, onBack: () -> Unit) {
     val state by vm.state.collectAsStateWithLifecycle()
     val settings by vm.settings.collectAsStateWithLifecycle()
     val invertMode by vm.invertMode.collectAsStateWithLifecycle()
@@ -92,29 +115,21 @@ fun ReaderScreen(vm: ReaderViewModel, onBack: () -> Unit) {
             }
         }
         is ReaderState.Pdf -> ReaderBody(
-            title = s.doc.name,
-            total = s.session.pageCount,
-            initialPosition = s.doc.lastPosition,
-            isPdf = true,
-            invert = invert,
-            settings = settings,
-            vm = vm,
-            onBack = onBack,
-        ) { listState, zoom ->
-            PdfPages(s.session, listState, zoom, invert)
-        }
+            spec = BodySpec(
+                s.doc.name, s.session.pageCount,
+                if (startPosition >= 0) startPosition else s.doc.lastPosition,
+                s.session, null,
+            ),
+            invert = invert, settings = settings, vm = vm, onBack = onBack,
+        )
         is ReaderState.Text -> ReaderBody(
-            title = s.doc.name,
-            total = s.paragraphs.size,
-            initialPosition = s.doc.lastPosition,
-            isPdf = false,
-            invert = invert,
-            settings = settings,
-            vm = vm,
-            onBack = onBack,
-        ) { listState, _ ->
-            TextPages(s.paragraphs, listState, settings.textSize, invert)
-        }
+            spec = BodySpec(
+                s.doc.name, s.paragraphs.size,
+                if (startPosition >= 0) startPosition else s.doc.lastPosition,
+                null, s.paragraphs,
+            ),
+            invert = invert, settings = settings, vm = vm, onBack = onBack,
+        )
     }
 }
 
@@ -134,24 +149,53 @@ private fun CenteredMessage(onBack: () -> Unit, content: @Composable () -> Unit)
 @OptIn(FlowPreview::class)
 @Composable
 private fun ReaderBody(
-    title: String,
-    total: Int,
-    initialPosition: Int,
-    isPdf: Boolean,
+    spec: BodySpec,
     invert: Boolean,
     settings: AppSettings,
     vm: ReaderViewModel,
     onBack: () -> Unit,
-    content: @Composable (LazyListState, Float) -> Unit,
 ) {
+    val session = spec.session
+    val paragraphs = spec.paragraphs
+    val isPdf = session != null
+    val total = spec.total
     val lastIndex = (total - 1).coerceAtLeast(0)
-    val listState = rememberLazyListState(initialFirstVisibleItemIndex = initialPosition.coerceIn(0, lastIndex))
+    val listState = rememberLazyListState(initialFirstVisibleItemIndex = spec.initialPosition.coerceIn(0, lastIndex))
+    val density = LocalDensity.current
+    val scope = rememberCoroutineScope()
+
     var controlsVisible by remember { mutableStateOf(true) }
     var zoom by remember { mutableFloatStateOf(1f) }
     var showGoTo by remember { mutableStateOf(false) }
-    val scope = rememberCoroutineScope()
+    var showNotes by remember { mutableStateOf(false) }
+    var showAuto by remember { mutableStateOf(false) }
+    var highlightMode by remember { mutableStateOf(false) }
+    var highlightColor by remember { mutableIntStateOf(0) }
+    var autoMode by remember { mutableStateOf(AutoScrollMode.IDLE) }
+    var rootWidthPx by remember { mutableIntStateOf(0) }
     val current by remember { derivedStateOf { listState.firstVisibleItemIndex } }
 
+    val search by vm.search.collectAsStateWithLifecycle()
+    val bookmarks by vm.bookmarks.collectAsStateWithLifecycle()
+    val notes by vm.notes.collectAsStateWithLifecycle()
+    val highlights by vm.highlights.collectAsStateWithLifecycle()
+    val autoSeconds by vm.autoScrollSeconds.collectAsStateWithLifecycle()
+
+    val secondsNow by rememberUpdatedState(autoSeconds)
+    val zoomNow by rememberUpdatedState(zoom)
+    val widthNow by rememberUpdatedState(rootWidthPx)
+    val spacingPx = with(density) { 8.dp.toPx() }
+
+    val showControls = controlsVisible || search.active
+    val bookmarked = bookmarks.any { it.position == current }
+    val highlightMap = remember(highlights) { highlights.associate { it.position to it.colorIndex } }
+    val matchesByParagraph = remember(search.matches, isPdf) {
+        if (isPdf) emptyMap() else search.matches.groupBy { it.position }
+    }
+
+    BackHandler(enabled = search.active) { vm.closeSearch() }
+
+    // Persist reading position.
     LaunchedEffect(listState, total) {
         snapshotFlow { listState.firstVisibleItemIndex }
             .distinctUntilChanged()
@@ -162,10 +206,46 @@ private fun ReaderBody(
         onDispose { vm.saveProgress(listState.firstVisibleItemIndex, total) }
     }
 
+    // Jump to the current search match.
+    LaunchedEffect(search.current) {
+        search.current?.let { listState.scrollToItem(it.position.coerceIn(0, lastIndex)) }
+    }
+
+    // Continuous auto-scroll. The calibration unit (five pages) is measured from the layout every frame
+    // and is only a speed reference: scrolling continues through the whole document until the end.
+    LaunchedEffect(autoMode) {
+        if (autoMode != AutoScrollMode.RUNNING) return@LaunchedEffect
+        var velocity = 0f
+        var last = withFrameNanos { it }
+        while (true) {
+            val now = withFrameNanos { it }
+            val dt = ((now - last) / 1_000_000_000f).coerceIn(0f, 0.1f)
+            last = now
+            if (!listState.canScrollForward) {
+                autoMode = AutoScrollMode.IDLE
+                break
+            }
+            val unitPx = if (session != null) {
+                AutoScroll.calibrationUnitPx(
+                    startIndex = listState.firstVisibleItemIndex,
+                    pageCount = total,
+                    pageHeightPx = { i -> widthNow * zoomNow * session.ratio(i) },
+                    spacingPx = spacingPx,
+                )
+            } else {
+                AutoScroll.UNIT_PAGES * listState.layoutInfo.viewportSize.height.toFloat()
+            }
+            val target = AutoScroll.targetVelocity(unitPx, secondsNow)
+            velocity = AutoScroll.smooth(velocity, target, dt)
+            listState.scrollBy(velocity * dt)
+        }
+    }
+
     Box(
         Modifier
             .fillMaxSize()
             .background(if (invert) Color.Black else Color(0xFF8A8A8A))
+            .onSizeChanged { rootWidthPx = it.width }
             .pointerInput(Unit) {
                 detectTapGestures { offset ->
                     // Only the central part of the screen toggles the controls.
@@ -175,76 +255,163 @@ private fun ReaderBody(
                 }
             },
     ) {
-        content(listState, zoom)
+        val paragraphClick: ((Int) -> Unit)? = if (highlightMode && paragraphs != null) {
+            { index: Int ->
+                if (paragraphs[index].isNotBlank()) {
+                    if (highlightMap[index] == highlightColor) vm.clearHighlight(index)
+                    else vm.setHighlight(index, highlightColor, paragraphs[index])
+                }
+            }
+        } else {
+            null
+        }
+        if (session != null) {
+            PdfPages(session, listState, zoom, invert)
+        } else if (paragraphs != null) {
+            TextPages(
+                paragraphs = paragraphs,
+                listState = listState,
+                textSizeSp = settings.textSize,
+                invert = invert,
+                matchesByParagraph = matchesByParagraph,
+                currentMatch = search.current,
+                highlights = highlightMap,
+                onParagraphClick = paragraphClick,
+            )
+        }
 
         AnimatedVisibility(
-            visible = controlsVisible,
+            visible = showControls,
             modifier = Modifier.align(Alignment.TopCenter),
             enter = fadeIn(),
             exit = fadeOut(),
         ) {
-            Surface(tonalElevation = 3.dp, shadowElevation = 2.dp) {
-                Row(
-                    Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 4.dp, vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.cd_back))
-                    }
-                    Text(
-                        title,
-                        style = MaterialTheme.typography.titleMedium,
-                        maxLines = 1,
-                        modifier = Modifier.weight(1f).padding(horizontal = 4.dp),
-                    )
-                    IconButton(onClick = { vm.toggleInvert(invert) }) {
-                        Icon(
-                            Icons.Outlined.InvertColors,
-                            contentDescription = stringResource(R.string.cd_invert),
-                            tint = if (invert) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+            if (search.active) {
+                SearchTopBar(
+                    state = search,
+                    onQuery = vm::setQuery,
+                    onNext = vm::nextMatch,
+                    onPrevious = vm::previousMatch,
+                    onClose = vm::closeSearch,
+                )
+            } else {
+                Surface(tonalElevation = 3.dp, shadowElevation = 2.dp) {
+                    Row(
+                        Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 4.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        IconButton(onClick = onBack) {
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.cd_back))
+                        }
+                        Text(
+                            spec.title,
+                            style = MaterialTheme.typography.titleMedium,
+                            maxLines = 1,
+                            modifier = Modifier.weight(1f).padding(horizontal = 4.dp),
                         )
+                        IconButton(onClick = vm::openSearch) {
+                            Icon(Icons.Outlined.Search, contentDescription = stringResource(R.string.cd_search))
+                        }
+                        IconButton(onClick = { vm.toggleBookmark(current) }) {
+                            Icon(
+                                if (bookmarked) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder,
+                                contentDescription = stringResource(R.string.cd_bookmark),
+                                tint = if (bookmarked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
+                        IconButton(onClick = { vm.toggleInvert(invert) }) {
+                            Icon(
+                                Icons.Outlined.InvertColors,
+                                contentDescription = stringResource(R.string.cd_invert),
+                                tint = if (invert) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
                     }
                 }
             }
         }
 
         AnimatedVisibility(
-            visible = controlsVisible,
+            visible = showControls && !search.active,
             modifier = Modifier.align(Alignment.BottomCenter),
             enter = fadeIn(),
             exit = fadeOut(),
         ) {
-            Surface(tonalElevation = 3.dp, shadowElevation = 2.dp) {
-                Row(
-                    Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    TextButton(onClick = { showGoTo = true }) {
-                        Text(
-                            stringResource(R.string.reader_position, current + 1, total),
-                            style = MaterialTheme.typography.titleSmall,
-                        )
-                    }
-                    Box(Modifier.weight(1f))
-                    if (isPdf) {
-                        IconButton(onClick = { zoom = (zoom - ZOOM_STEP).coerceAtLeast(ZOOM_MIN) }, enabled = zoom > ZOOM_MIN) {
-                            Icon(Icons.Outlined.ZoomOut, contentDescription = stringResource(R.string.cd_zoom_out))
+            Column {
+                if (showAuto) {
+                    AutoScrollPanel(
+                        seconds = autoSeconds,
+                        mode = autoMode,
+                        isPdf = isPdf,
+                        onSeconds = vm::setAutoScrollSeconds,
+                        onStart = { autoMode = AutoScrollMode.RUNNING },
+                        onPause = { autoMode = AutoScrollMode.PAUSED },
+                        onResume = { autoMode = AutoScrollMode.RUNNING },
+                        onStop = { autoMode = AutoScrollMode.IDLE },
+                    )
+                }
+                if (highlightMode && !isPdf) {
+                    HighlightPalette(
+                        selected = highlightColor,
+                        onSelect = { highlightColor = it },
+                        onClose = { highlightMode = false },
+                    )
+                }
+                Surface(tonalElevation = 3.dp, shadowElevation = 2.dp) {
+                    Row(
+                        Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        TextButton(onClick = { showGoTo = true }) {
+                            Text(
+                                stringResource(R.string.reader_position, current + 1, total),
+                                style = MaterialTheme.typography.titleSmall,
+                            )
                         }
-                        IconButton(onClick = { zoom = (zoom + ZOOM_STEP).coerceAtMost(ZOOM_MAX) }, enabled = zoom < ZOOM_MAX) {
-                            Icon(Icons.Outlined.ZoomIn, contentDescription = stringResource(R.string.cd_zoom_in))
+                        Box(Modifier.weight(1f))
+                        IconButton(onClick = { showNotes = true }) {
+                            Icon(
+                                Icons.Outlined.StickyNote2,
+                                contentDescription = stringResource(R.string.cd_notes),
+                                tint = if (notes.any { it.position == current }) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                            )
                         }
-                    } else {
-                        IconButton(
-                            onClick = { vm.setTextSize(settings.textSize - 2) },
-                            enabled = settings.textSize > AppSettings.MIN_TEXT_SIZE,
-                        ) {
-                            Icon(Icons.Outlined.TextDecrease, contentDescription = stringResource(R.string.cd_text_smaller))
+                        if (!isPdf) {
+                            IconButton(onClick = { highlightMode = !highlightMode }) {
+                                Icon(
+                                    Icons.Outlined.Highlight,
+                                    contentDescription = stringResource(R.string.cd_highlight),
+                                    tint = if (highlightMode) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                                )
+                            }
                         }
-                        IconButton(
-                            onClick = { vm.setTextSize(settings.textSize + 2) },
-                            enabled = settings.textSize < AppSettings.MAX_TEXT_SIZE,
-                        ) {
-                            Icon(Icons.Outlined.TextIncrease, contentDescription = stringResource(R.string.cd_text_bigger))
+                        IconButton(onClick = { showAuto = !showAuto }) {
+                            Icon(
+                                Icons.Outlined.Speed,
+                                contentDescription = stringResource(R.string.cd_auto_scroll),
+                                tint = if (autoMode != AutoScrollMode.IDLE) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
+                        if (isPdf) {
+                            IconButton(onClick = { zoom = (zoom - ZOOM_STEP).coerceAtLeast(ZOOM_MIN) }, enabled = zoom > ZOOM_MIN) {
+                                Icon(Icons.Outlined.ZoomOut, contentDescription = stringResource(R.string.cd_zoom_out))
+                            }
+                            IconButton(onClick = { zoom = (zoom + ZOOM_STEP).coerceAtMost(ZOOM_MAX) }, enabled = zoom < ZOOM_MAX) {
+                                Icon(Icons.Outlined.ZoomIn, contentDescription = stringResource(R.string.cd_zoom_in))
+                            }
+                        } else {
+                            IconButton(
+                                onClick = { vm.setTextSize(settings.textSize - 2) },
+                                enabled = settings.textSize > AppSettings.MIN_TEXT_SIZE,
+                            ) {
+                                Icon(Icons.Outlined.TextDecrease, contentDescription = stringResource(R.string.cd_text_smaller))
+                            }
+                            IconButton(
+                                onClick = { vm.setTextSize(settings.textSize + 2) },
+                                enabled = settings.textSize < AppSettings.MAX_TEXT_SIZE,
+                            ) {
+                                Icon(Icons.Outlined.TextIncrease, contentDescription = stringResource(R.string.cd_text_bigger))
+                            }
                         }
                     }
                 }
@@ -260,6 +427,19 @@ private fun ReaderBody(
                 showGoTo = false
                 scope.launch { listState.scrollToItem((page - 1).coerceIn(0, lastIndex)) }
             },
+        )
+    }
+    if (showNotes) {
+        val label = stringResource(
+            if (isPdf) R.string.position_label_page else R.string.position_label_paragraph,
+            current + 1,
+        )
+        NotesDialog(
+            locationLabel = label,
+            notes = notes.filter { it.position == current },
+            onAdd = { vm.addNote(current, it) },
+            onDelete = vm::deleteNote,
+            onDismiss = { showNotes = false },
         )
     }
 }

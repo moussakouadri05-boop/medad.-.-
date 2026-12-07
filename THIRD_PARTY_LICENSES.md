@@ -7,7 +7,9 @@ All runtime dependencies are licensed under the Apache License 2.0:
 - Jetpack Compose and Material 3 (Google)
 - Material Icons Extended (Google)
 
-Test-only: JUnit 4 (Eclipse Public License 1.0), AndroidX Test (Apache 2.0).
+- PdfBox-Android 2.0.27.0 (Tom Roush) — Apache License 2.0; a port of Apache PDFBox. Used only for local text extraction.
+
+Test-only: org.json (JSON License), JUnit 4 (Eclipse Public License 1.0), AndroidX Test (Apache 2.0).
 
 Apache License 2.0: https://www.apache.org/licenses/LICENSE-2.0
 

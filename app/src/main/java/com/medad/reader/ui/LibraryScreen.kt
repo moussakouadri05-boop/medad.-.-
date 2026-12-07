@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.Clear
 import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.Search
@@ -42,7 +43,7 @@ import com.medad.reader.data.SortOrder
 private val IMPORT_MIME_TYPES = arrayOf("application/pdf", "text/plain")
 
 @Composable
-fun LibraryScreen(vm: AppViewModel, onOpen: (Long) -> Unit) {
+fun LibraryScreen(vm: AppViewModel, onOpen: (Long) -> Unit, onAnnotations: () -> Unit) {
     val docs by vm.library.collectAsStateWithLifecycle()
     val settings by vm.settings.collectAsStateWithLifecycle()
     val query by vm.query.collectAsStateWithLifecycle()
@@ -70,6 +71,9 @@ fun LibraryScreen(vm: AppViewModel, onOpen: (Long) -> Unit) {
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                }
+                IconButton(onClick = onAnnotations) {
+                    Icon(Icons.Outlined.BookmarkBorder, contentDescription = stringResource(R.string.annotations_title))
                 }
                 IconButton(onClick = { vm.setGridView(!settings.gridView) }) {
                     Icon(

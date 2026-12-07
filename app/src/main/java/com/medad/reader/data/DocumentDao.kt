@@ -3,6 +3,7 @@ package com.medad.reader.data
 import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
+import androidx.room.Update
 import androidx.room.Query
 import kotlinx.coroutines.flow.Flow
 
@@ -10,6 +11,21 @@ import kotlinx.coroutines.flow.Flow
 interface DocumentDao {
     @Query("SELECT * FROM documents")
     fun observeAll(): Flow<List<DocumentEntity>>
+
+    @Query("SELECT * FROM documents")
+    suspend fun getAll(): List<DocumentEntity>
+
+    @Query("SELECT * FROM documents WHERE name = :name AND sizeBytes = :size LIMIT 1")
+    suspend fun getByNameAndSize(name: String, size: Long): DocumentEntity?
+
+    @Update
+    suspend fun update(entity: DocumentEntity)
+
+    @Query("UPDATE documents SET uri = :uri WHERE id = :id")
+    suspend fun updateUri(id: Long, uri: String)
+
+    @Query("UPDATE documents SET autoScrollSeconds = :seconds WHERE id = :id")
+    suspend fun setAutoScrollSeconds(id: Long, seconds: Int)
 
     @Query("SELECT * FROM documents WHERE id = :id")
     suspend fun getById(id: Long): DocumentEntity?

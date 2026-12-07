@@ -92,4 +92,61 @@
     <string name="err_too_large">الملف النصي كبير جدًا (الحد الأقصى %1$d ميغابايت).</string>
     <string name="err_generic">تعذّر فتح المستند.</string>
     <string name="err_not_found">المستند غير موجود في المكتبة.</string>
+
+    <string name="annotations_title">العلامات والملاحظات</string>
+    <string name="tab_bookmarks">علامات</string>
+    <string name="tab_notes">ملاحظات</string>
+    <string name="tab_highlights">تمييز</string>
+    <string name="empty_bookmarks">لا توجد علامات مرجعية بعد. اضغط أيقونة العلامة أثناء القراءة.</string>
+    <string name="empty_notes">لا توجد ملاحظات بعد. اضغط أيقونة الملاحظة أثناء القراءة.</string>
+    <string name="empty_highlights">لا يوجد تمييز بعد. التمييز متاح في ملفات TXT.</string>
+    <string name="position_label_page">صفحة %1$d</string>
+    <string name="position_label_paragraph">فقرة %1$d</string>
+    <string name="cd_delete">حذف</string>
+    <string name="cd_close">إغلاق</string>
+    <string name="cd_search">بحث في المستند</string>
+    <string name="cd_close_search">إغلاق البحث</string>
+    <string name="cd_prev_match">النتيجة السابقة</string>
+    <string name="cd_next_match">النتيجة التالية</string>
+    <string name="cd_bookmark">علامة مرجعية</string>
+    <string name="cd_notes">ملاحظات</string>
+    <string name="cd_highlight">تمييز</string>
+    <string name="cd_auto_scroll">تمرير تلقائي</string>
+
+    <string name="search_in_document">ابحث في المستند</string>
+    <string name="search_no_results">لا نتائج</string>
+    <string name="search_indexing">جارٍ استخراج نص الصفحات… %1$d / %2$d</string>
+    <string name="search_no_text_layer">هذا الملف لا يحتوي على طبقة نص قابلة للبحث (صفحات ممسوحة ضوئيًا). سيتوفر التعرّف الضوئي على النص العربي في مرحلة لاحقة.</string>
+    <string name="search_failed">تعذّر استخراج نص هذا الملف للبحث.</string>
+
+    <string name="notes_title">ملاحظات — %1$s</string>
+    <string name="note_new">ملاحظة جديدة</string>
+    <string name="note_add">إضافة</string>
+    <string name="highlight_hint">اختر لونًا ثم المس فقرة لتمييزها (المسها مرة أخرى للإزالة)</string>
+
+    <string name="auto_hint_pdf">زمن قطع وحدة المعايرة الثابتة (5 صفحات)؛ يستمر التمرير حتى نهاية المستند</string>
+    <string name="auto_hint_text">زمن قطع وحدة المعايرة الثابتة (5 شاشات)؛ يستمر التمرير حتى نهاية المستند</string>
+    <string name="auto_minus_minute">−1د</string>
+    <string name="auto_minus_seconds">−5ث</string>
+    <string name="auto_plus_seconds">+5ث</string>
+    <string name="auto_plus_minute">+1د</string>
+    <string name="auto_start">ابدأ</string>
+    <string name="auto_pause">إيقاف مؤقت</string>
+    <string name="auto_resume">استئناف</string>
+    <string name="auto_stop">إيقاف</string>
+
+    <string name="settings_backup">النسخ الاحتياطي</string>
+    <string name="settings_backup_text">يحفظ الإعدادات والمفضلة والعلامات والملاحظات والتمييز ومواضع القراءة وتفضيلات كل مستند في ملف JSON تختار مكانه. لا يتضمن ملفات المستندات نفسها. عند الاستعادة أعد استيراد الملفات لتُربط بها تلقائيًا.</string>
+    <string name="backup_create">إنشاء نسخة احتياطية</string>
+    <string name="backup_restore">استعادة نسخة</string>
+    <string name="backup_done">تم حفظ النسخة الاحتياطية.</string>
+    <string name="backup_failed">تعذّر حفظ النسخة الاحتياطية.</string>
+    <string name="restore_title">استعادة نسخة احتياطية؟</string>
+    <string name="restore_message">تحتوي النسخة على %1$d مستند و%2$d علامة و%3$d ملاحظة و%4$d تمييز. ستُدمج مع بياناتك الحالية دون حذف أي شيء، وقد تُستبدل مواضع القراءة وإعدادات المستندات المتطابقة وإعدادات التطبيق.</string>
+    <string name="restore_confirm">استعادة</string>
+    <string name="restore_done">تمت الاستعادة: %1$d مستند جديد، %2$d محدَّث، %3$d علامة، %4$d ملاحظة، %5$d تمييز.</string>
+    <string name="restore_failed">تعذّرت الاستعادة.</string>
+    <string name="restore_invalid">الملف ليس نسخة احتياطية صالحة من مِداد أو أنه تالف.</string>
+    <string name="restore_unsupported_version">هذه النسخة أحدث من إصدار التطبيق الحالي ولا يمكن قراءتها.</string>
+    <string name="restore_too_large">ملف النسخة الاحتياطية كبير جدًا.</string>
 </resources>

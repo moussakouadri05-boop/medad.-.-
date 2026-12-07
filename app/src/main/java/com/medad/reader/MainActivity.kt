@@ -45,6 +45,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.medad.reader.reader.ReaderScreen
 import com.medad.reader.reader.ReaderViewModel
+import com.medad.reader.ui.AnnotationsScreen
 import com.medad.reader.ui.AppViewModel
 import com.medad.reader.ui.FavoritesScreen
 import com.medad.reader.ui.LibraryScreen
@@ -89,7 +90,8 @@ private const val ROUTE_LIBRARY = "library"
 private const val ROUTE_FAVORITES = "favorites"
 private const val ROUTE_RECENT = "recent"
 private const val ROUTE_SETTINGS = "settings"
-private const val ROUTE_READER = "reader/{id}"
+private const val ROUTE_READER = "reader/{id}?pos={pos}"
+private const val ROUTE_ANNOTATIONS = "annotations"
 
 private data class TabItem(
     val route: String,
@@ -116,10 +118,10 @@ private fun MedadRoot(vm: AppViewModel) {
         vm.events.collect { snackbar.showSnackbar(it) }
     }
     LaunchedEffect(vm) {
-        vm.openRequests.collect { id -> nav.navigate("reader/$id") { launchSingleTop = true } }
+        vm.openRequests.collect { id -> nav.navigate("reader/$id?pos=-1") { launchSingleTop = true } }
     }
 
-    val openDoc: (Long) -> Unit = { id -> nav.navigate("reader/$id") { launchSingleTop = true } }
+    val openDoc: (Long) -> Unit = { id -> nav.navigate("reader/$id?pos=-1") { launchSingleTop = true } }
 
     Scaffold(
         snackbarHost = { SnackbarHost(snackbar) },
@@ -151,17 +153,28 @@ private fun MedadRoot(vm: AppViewModel) {
     ) { padding ->
         Box(Modifier.padding(padding).fillMaxSize()) {
             NavHost(navController = nav, startDestination = ROUTE_LIBRARY) {
-                composable(ROUTE_LIBRARY) { LibraryScreen(vm, openDoc) }
+                composable(ROUTE_LIBRARY) { LibraryScreen(vm, openDoc, onAnnotations = { nav.navigate(ROUTE_ANNOTATIONS) { launchSingleTop = true } }) }
                 composable(ROUTE_FAVORITES) { FavoritesScreen(vm, openDoc) }
                 composable(ROUTE_RECENT) { RecentScreen(vm, openDoc) }
                 composable(ROUTE_SETTINGS) { SettingsScreen(vm) }
+                composable(ROUTE_ANNOTATIONS) {
+                    AnnotationsScreen(
+                        vm = vm,
+                        onBack = { nav.popBackStack() },
+                        onOpenAt = { docId, pos -> nav.navigate("reader/$docId?pos=$pos") { launchSingleTop = true } },
+                    )
+                }
                 composable(
                     route = ROUTE_READER,
-                    arguments = listOf(navArgument("id") { type = NavType.LongType }),
+                    arguments = listOf(
+                        navArgument("id") { type = NavType.LongType },
+                        navArgument("pos") { type = NavType.IntType; defaultValue = -1 },
+                    ),
                 ) { entry ->
                     val id = entry.arguments?.getLong("id") ?: -1L
+                    val pos = entry.arguments?.getInt("pos") ?: -1
                     val readerVm: ReaderViewModel = viewModel(key = "reader-$id", factory = ReaderViewModel.factory(id))
-                    ReaderScreen(readerVm, onBack = { nav.popBackStack() })
+                    ReaderScreen(readerVm, startPosition = pos, onBack = { nav.popBackStack() })
                 }
             }
         }
